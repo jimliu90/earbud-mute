@@ -6,6 +6,8 @@ The intended controls are a dedicated earbud gesture for mute/unmute, native tri
 
 On the Pixel 11 with Earbud Mute stopped, Jim compared a left single squeeze mapped to Play/Pause with a two-second hold. Only the hold changed ANC during the call. Android entered communication mode and neither the Liberty input device nor the Bluetooth media-button log showed an in-call button command for either gesture. In the subsequent music control test, the Bluetooth log showed Play and Pause. This check covered those two Android input paths.
 
+In a second Pixel call, a temporary read-only diagnostic also monitored Soundcore’s own Bluetooth messages. The earbuds reported both single-press slots set to None. A two-second hold produced a listening-mode notification and a corresponding status change. Single squeezes on the left and right, followed by spaced left squeezes, produced no repeatable button event across the three monitored paths. A separate message seen once near call setup did not recur with the repeated squeezes. The diagnostic was removed after the test. This result is specific to the tested Pixel setup.
+
 ## How v2.4.0 works
 
 During a **connected call**, squeeze and hold the control area on **either earbud stem for about two seconds**, then release. The earbud changes its listening mode. The helper on the device using the Liberty microphone detects that change and toggles its microphone.
