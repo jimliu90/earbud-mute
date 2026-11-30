@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>local.jim.earbudmute.mac</string>
+	<key>CFBundleName</key>
+	<string>Earbud Mute</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Read the sound mode of your paired Liberty 5 Pro during calls.</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleExecutable</key>
+	<string>earbud-mute-mac</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.4</string>
+	<key>CFBundleVersion</key>
+	<string>6</string>
+	<key>LSUIElement</key>
+	<true/>
+</dict>
+</plist>

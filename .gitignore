@@ -1,0 +1,14 @@
+.DS_Store
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pass
+*.pem
+*.key
+*.idsig
+*.log
+signing/
+platform-tools/
+dist/
+earbud-mute-android-signing.zip

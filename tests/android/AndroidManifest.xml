@@ -1,0 +1,1 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.jim.earbudmute.checks"><uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/><application android:label="Earbud checks"/><instrumentation android:name="local.jim.earbudmute.Instrument" android:targetPackage="local.jim.earbudmute"/></manifest>
