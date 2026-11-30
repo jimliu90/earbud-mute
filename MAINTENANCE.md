@@ -63,6 +63,18 @@ Expect `running=true toggle=true` and `startSource=android.intent.action.BOOT_CO
 
 ## Adapting to OS, app or firmware updates
 
+For an independent mute control, validate the physical gesture on each host with
+the previous helper stopped. In a connected private call with the Liberty mic
+selected, compare the candidate button with triple press and both volume slides.
+Confirm the candidate delivers a distinct event during the call and leaves the
+earbuds in the same listening mode. An event observed only during music playback
+does not establish call support.
+
+Before publishing an independent-mute build, verify both directions with a
+second endpoint. Check that ANC changes from the earbuds, case and Soundcore
+app cannot mute an open mic or reopen a muted mic. The v2.4.0 tests below
+describe the legacy listening-mode trigger.
+
 | What changed | Where to investigate | How to verify |
 |---|---|---|
 | Earbud or case firmware | `android/Soundcore.java` and `mac/Link.m` decode status and check both earbud versions, case version, Easy Chat and listening mode. `tests/android/Instrument.java` contains a baseline frame. | Record all three versions. With no call active, use `./mac/earbud-mute-mac --check-link` to read the advertised state. Use observe mode for a new version during development. Verify mode reports after each hold, a stable baseline on reconnect, and both volume slides before extending the version checks on both platforms. |

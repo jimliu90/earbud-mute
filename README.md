@@ -1,5 +1,13 @@
 # Earbud Mute for Jim’s Liberty 5 Pro
 
+**Recovery status for independent mute:** Keep v2.4.0 disabled if ANC and mute must work independently. That release uses a change in listening mode to toggle the microphone. Reinstalling it and enabling the helper restores the same behavior. The setup and call results below describe that earlier release.
+
+The intended controls are a dedicated earbud gesture for mute/unmute, native triple press for Ambient Sound, and slides for volume. On firmware 05.54 with case 01.54, the Soundcore controls screen showed **Triple Press → Ambient Sound** and **Long Press → None** in the editable section. A separate **Call (Not Adjustable)** section assigned **Long Press → Reject Call / Switch Ambient Sound (during a Call)**. The two-second hold still switched listening mode in a connected call. An independent in-call mute gesture has yet to be verified on either host.
+
+On the Pixel 11 with Earbud Mute stopped, Jim compared a left single squeeze mapped to Play/Pause with a two-second hold. Only the hold changed ANC during the call. Android entered communication mode and neither the Liberty input device nor the Bluetooth media-button log showed an in-call button command for either gesture. In the subsequent music control test, the Bluetooth log showed Play and Pause. This check covered those two Android input paths.
+
+## How v2.4.0 works
+
 During a **connected call**, squeeze and hold the control area on **either earbud stem for about two seconds**, then release. The earbud changes its listening mode. The helper on the device using the Liberty microphone detects that change and toggles its microphone.
 
 | Control during a connected call | Result |
