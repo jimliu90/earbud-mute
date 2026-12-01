@@ -7,15 +7,15 @@
 	<key>CFBundleName</key>
 	<string>Earbud Mute</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Read the sound mode of your paired Liberty 5 Pro during calls.</string>
+	<string>Read the sound mode of your paired Liberty 5 Pro during a manual firmware check.</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleExecutable</key>
 	<string>earbud-mute-mac</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.4</string>
+	<string>2.5</string>
 	<key>CFBundleVersion</key>
-	<string>6</string>
+	<string>7</string>
 	<key>LSUIElement</key>
 	<true/>
 </dict>

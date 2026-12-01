@@ -5,7 +5,6 @@ import android.bluetooth.*;
 import android.content.*;
 import android.media.*;
 import android.os.*;
-import java.io.*;
 
 public final class Listener extends Service {
     static final String OBSERVE = "observe", ARM = "arm", TOGGLE = "toggle", STOP = "stop";
@@ -24,11 +23,11 @@ public final class Listener extends Service {
     private BluetoothAdapter adapter;
     private String startSource = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private BluetoothSocket socket;
-    private String deviceAddress;
+    private final VolumeDown detector = new VolumeDown();
     private int routeID = -1;
-    private long lastReply, nextAttempt;
-    private Soundcore.Changes detector = new Soundcore.Changes();
+    private String routeAddress = "";
+    private long routeSince, lastTick;
+    private static final String LIBERTY = "soundcore Liberty 5 Pro";
 
     static boolean isCall(int mode) {
         return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
@@ -44,89 +43,79 @@ public final class Listener extends Service {
     private AudioDeviceInfo callRoute() {
         return isCall(audio.getMode()) ? audio.getCommunicationDevice() : null;
     }
-    private boolean matches(AudioDeviceInfo route, String address) {
-        if (!isHeadset(route) || address == null) return false;
-        String reported = route.getAddress();
-        if (reported != null && BluetoothAdapter.checkBluetoothAddress(reported.toUpperCase(java.util.Locale.ROOT))
-            && !reported.equals("00:00:00:00:00:00") && !reported.equals("02:00:00:00:00:00"))
-            return reported.equalsIgnoreCase(address);
-        return Soundcore.NAME.equalsIgnoreCase(String.valueOf(route.getProductName()));
+    private boolean isLiberty(AudioDeviceInfo route) {
+        if (!isHeadset(route)) return false;
+        if (LIBERTY.equalsIgnoreCase(String.valueOf(route.getProductName()))) return true;
+        String address = route.getAddress();
+        if (adapter == null || address == null || !BluetoothAdapter.checkBluetoothAddress(address)) return false;
+        return LIBERTY.equalsIgnoreCase(adapter.getRemoteDevice(address).getName());
     }
-    private void disconnect() {
-        mic.ownsMute = false; MeetControls.reset();
-        BluetoothSocket old = socket;
-        socket = null; deviceAddress = null; routeID = -1;
-        detector = new Soundcore.Changes(); settings = "";
-        if (old != null) try { old.close(); } catch (IOException ignored) {}
+
+    private void resetSession() {
+        routeID = -1;
+        routeAddress = "";
+        detector.reset();
+        mic.ownsMute = false;
+        MeetControls.reset();
+        settings = "";
     }
+
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             try { tick(); }
-            catch (SecurityException err) { disconnect(); status("Allow Nearby devices in Settings."); }
-            catch (IOException | RuntimeException err) { disconnect(); status("Bluetooth unavailable. Retrying."); }
-            handler.postDelayed(this,350);
+            catch (RuntimeException error) {
+                resetSession();
+                status("Cannot read call audio. Check Nearby devices access and the call route.");
+            }
+            handler.postDelayed(this, routeID < 0 ? 800 : 120);
         }
     };
-    private void tick() throws IOException {
+
+    private void tick() {
         long now = SystemClock.elapsedRealtime();
-        if (!audio.isMicrophoneMute()) mic.ownsMute=false;
+        if (now - lastTick > 1000 && routeID >= 0) resetSession();
+        lastTick = now;
         AudioDeviceInfo route = callRoute();
-        if (socket != null && (!matches(route,deviceAddress) || route.getId()!=routeID)) disconnect();
-        if (!isHeadset(route)) { status(routeStatus(audio)); return; }
-        if (socket != null) {
-            if (now-lastReply > 5500) { disconnect(); nextAttempt = now+1800; status("No Bluetooth reply. Retrying."); }
+        if (!isHeadset(route)) {
+            if (routeID >= 0) resetSession();
+            status(routeStatus(audio));
             return;
         }
-        if (now < nextAttempt) return;
-        nextAttempt = now+2200;
-        if (adapter == null || !adapter.isEnabled()) { status("Turn Bluetooth on."); return; }
-        for (BluetoothDevice device : adapter.getBondedDevices()) {
-            if (!Soundcore.NAME.equalsIgnoreCase(device.getName()) || !matches(route,device.getAddress())) continue;
-            BluetoothSocket opened = device.createRfcommSocketToServiceRecord(Soundcore.SERVICE);
-            socket = opened; deviceAddress = device.getAddress(); routeID = route.getId();
-            lastReply = now; detector = new Soundcore.Changes();
-            status("Connecting to the earbuds…");
-            new Thread(() -> listen(opened),"Earbud mode monitor").start();
-            return;
-        }
-        status("Select the paired soundcore Liberty 5 Pro for this call.");
-    }
-    private void listen(BluetoothSocket opened) {
-        try {
-            opened.connect();
-            DataInputStream in = new DataInputStream(new BufferedInputStream(opened.getInputStream()));
-            OutputStream out = opened.getOutputStream();
-            while (true) {
-                out.write(Soundcore.QUERY);
-                Soundcore state;
-                do { state = Soundcore.read(in); } while (state == null);
-                Soundcore sample = state;
-                long when = SystemClock.elapsedRealtime();
-                handler.post(() -> onSample(opened, sample, when));
-                Thread.sleep(700);
+        if (routeID != route.getId() || !java.util.Objects.equals(routeAddress, route.getAddress())) {
+            resetSession();
+            if (!isLiberty(route)) {
+                status("Select the Liberty 5 Pro for this call.");
+                return;
             }
-        } catch (IOException | InterruptedException | RuntimeException err) {
-            handler.post(() -> {
-                if (socket == opened) { disconnect(); nextAttempt = SystemClock.elapsedRealtime()+1800; status("Bluetooth channel unavailable. Close the Soundcore app. Retrying."); }
-            });
-        } finally { try { opened.close(); } catch (IOException ignored) {} }
-    }
-    private void onSample(BluetoothSocket source, Soundcore sample, long when) {
-        if (source != socket) return;
-        AudioDeviceInfo route = callRoute();
-        if (!matches(route,deviceAddress) || route.getId()!=routeID) { disconnect(); return; }
-        if (!sample.ready() || when-lastReply>=2500) { mic.ownsMute=false; MeetControls.reset(); }
-        lastReply=when;
-        if (SystemClock.elapsedRealtime()-when>2000) { detector=new Soundcore.Changes(); mic.ownsMute=false; return; }
-        settings=sample.description();
-        if (!detector.receive(sample,when)) {
-            if (last.startsWith("Connecting") || !sample.ready()) status(settings);
+            routeID = route.getId();
+            routeAddress = route.getAddress();
+            routeSince = now;
+            status("Connecting to Liberty call audio…");
+        }
+        if (now - routeSince < 750) return; // Ignore initial route-volume synchronization.
+        if (!audio.isMicrophoneMute()) mic.ownsMute = false;
+        int volume = audio.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
+        int restore = detector.sample(volume, now);
+        settings = "Liberty call volume " + volume;
+        if (last.startsWith("Connecting")) status("Ready for Slide Down.");
+        if (restore < 0) return;
+        changes++;
+        if (!armed) { status("Observed volume decrease " + changes + "."); return; }
+
+        AudioDeviceInfo current = callRoute();
+        if (current == null || current.getId() != routeID ||
+                !java.util.Objects.equals(routeAddress, current.getAddress())) {
+            resetSession();
             return;
         }
-        changes++;
-        if (!armed) { status("Observed ambient-mode change " + changes + "."); return; }
+        boolean restored = true;
+        try {
+            if (audio.getStreamVolume(AudioManager.STREAM_VOICE_CALL) == volume)
+                audio.setStreamVolume(AudioManager.STREAM_VOICE_CALL, restore, 0);
+        } catch (RuntimeException denied) { restored = false; }
         String meeting = MeetControls.gesture(toggle);
-        status(meeting != null ? meeting : mic.apply(audio,toggle));
+        String result = meeting != null ? meeting : mic.apply(audio,toggle);
+        status(restored ? result : result + " Android declined to restore call volume.");
     }
     static final class MicControl {
         boolean ownsMute;
@@ -163,9 +152,7 @@ public final class Listener extends Service {
         }
         toggle = TOGGLE.equals(mode);
         armed = toggle || ARM.equals(mode);
-        mic.ownsMute = false;
-        MeetControls.reset();
-        detector = new Soundcore.Changes();
+        resetSession();
         refresh();
         return START_STICKY;
     }
@@ -173,14 +160,14 @@ public final class Listener extends Service {
         PendingIntent open = PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this,1,new Intent(this,Listener.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this,"status").setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(armed ? "Earbud mute enabled" : "Observing earbud mode").setContentText(last)
+            .setContentTitle(armed ? "Earbud mute enabled" : "Observing call volume").setContentText(last)
             .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true)
             .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,"Stop",stop).build()).build();
     }
     private void status(String text) { if (!text.equals(last)) { last=text; refresh(); } }
     private void refresh() { getSystemService(NotificationManager.class).notify(1,notification()); }
     @Override public void onDestroy() {
-        handler.removeCallbacksAndMessages(null); disconnect(); running=false; armed=false; toggle=false; last="Stopped.";
+        handler.removeCallbacksAndMessages(null); resetSession(); running=false; armed=false; toggle=false; last="Stopped.";
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
     }
     @Override protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {

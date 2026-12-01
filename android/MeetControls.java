@@ -19,7 +19,7 @@ public final class MeetControls extends AccessibilityService {
     @Override public void onDestroy() { reset(); if (service == this) service = null; super.onDestroy(); }
     static boolean enabled() { return service != null; }
 
-    // Only called for a verified earbud mode change during a local Bluetooth call.
+    // Only called for a Liberty call-volume decrease during a local Bluetooth call.
     // A null result routes the gesture to the ordinary host-microphone handler.
     static String gesture(boolean toggle) {
         return service == null ? null : service.press(toggle);

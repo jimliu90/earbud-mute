@@ -17,7 +17,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/app" "$work/tests" "$work/dex"
 javac --release 17 -cp "$ANDROID_JAR" -d "$work/app" android/*.java
-javac --release 17 -cp "$ANDROID_JAR:$work/app" -d "$work/tests" tests/android/Instrument.java
+javac --release 17 -cp "$ANDROID_JAR:$work/app" -d "$work/tests" tests/android/Instrument.java tests/android/VolumeDownChecks.java
 jar cf "$work/tests.jar" -C "$work/tests" .
 "$BUILD_TOOLS/d8" --min-api 33 --classpath "$work/app" --lib "$ANDROID_JAR" --output "$work/dex" "$work/tests.jar"
 "$BUILD_TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest tests/android/AndroidManifest.xml -o "$work/tests.apk"

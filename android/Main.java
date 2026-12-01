@@ -36,14 +36,14 @@ public final class Main extends Activity {
             return insets;
         });
         TextView help = new TextView(this);
-        help.setText("During a connected call, squeeze and hold either stem for about two seconds to mute. Repeat to unmute. The earbuds also switch listening mode. Slide up or down for volume.");
+        help.setText("During a Liberty call, slide down once on either stem to mute. Slide down again to unmute. Slide up raises listening volume. A down-slide needs at least one volume step above minimum.");
         body.addView(help);
         status = new TextView(this);
         status.setPadding(0,pad,0,pad);
         body.addView(status);
         observe = button(body,"Observe signals", () -> start(Listener.OBSERVE));
         toggle = button(body,"Enable mute and unmute", () ->
-            new AlertDialog.Builder(this).setMessage("Hold once to mute. Hold again to reopen a mic muted by this helper in the current connection. Changing listening mode from the charging case or Soundcore app can also reopen it.")
+            new AlertDialog.Builder(this).setMessage("During a call, any decrease in Liberty call volume, including the phone’s volume button, toggles the microphone. Earbud Mute restores the previous volume and only reopens a mic it muted during this connection.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Enable",(d,w) -> start(Listener.TOGGLE)).show());
         unmute = button(body,"Unmute Android microphone", () ->
             new AlertDialog.Builder(this).setMessage("Open the Android microphone now? The call app may also have its own mute.")
@@ -93,7 +93,7 @@ public final class Main extends Activity {
         if (code == 1) launch(mode);
         if (code == 2) {
             if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) start(mode);
-            else Listener.last = "Nearby devices access is needed to read the earbud gesture.";
+            else Listener.last = "Nearby devices access is needed to identify the Liberty call route.";
         }
     }
 
@@ -107,7 +107,7 @@ public final class Main extends Activity {
         String state = !Listener.running ? "Stopped" : Listener.toggle ? "Mute and unmute enabled" : Listener.armed ? "Mute only enabled" : "Observing";
         boolean resume = !Listener.STOP.equals(Listener.savedMode(this));
         String value = state + " · " + Listener.routeStatus(audio) + "\nResume after reboot and first unlock: " + (resume ? "on" : "off") + "\nAndroid microphone " + (muted ? "muted" : "on")
-            + "\nMode changes observed: " + Listener.changes + "\n" + Listener.settings + "\n" + Listener.last + (MeetControls.enabled() ? "\n" + MeetControls.report : "");
+            + "\nVolume decreases observed: " + Listener.changes + "\n" + Listener.settings + "\n" + Listener.last + (MeetControls.enabled() ? "\n" + MeetControls.report : "");
         if (!value.contentEquals(status.getText())) status.setText(value);
         pair.setText(MeetControls.enabled() ? "Google Meet button control enabled" : "Enable Google Meet button control");
         pair.setEnabled(!MeetControls.enabled());
