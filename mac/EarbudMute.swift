@@ -83,16 +83,44 @@ struct VolumeDown {
         return previous
     }
 }
-enum MicAction { case mute, open, keepMuted }
-func nextAction(muted: Bool, owned: Bool, toggle: Bool) -> MicAction {
-    if !muted { return .mute }
-    return toggle && owned ? .open : .keepMuted
+// nil leaves an already muted input alone in mute-only mode.
+func swipeTarget(muted: Bool, toggle: Bool) -> Bool? {
+    if muted && !toggle { return nil }
+    return !muted
+}
+
+struct MicSession {
+    private var idleSince: Double?
+    private var seenActive = false
+
+    mutating func started(active: Bool, at time: Double) -> Bool {
+        guard active else {
+            if idleSince == nil { idleSince = time }
+            return false
+        }
+        defer { idleSince = nil; seenActive = true }
+        // Attaching to an active mic or losing one reading isn't a new session.
+        guard let idleSince else { return false }
+        return !seenActive || time - idleSince >= 1
+    }
 }
 if CommandLine.arguments.contains("--self-test") {
-    precondition(nextAction(muted:false,owned:false,toggle:true) == .mute)
-    precondition(nextAction(muted:true,owned:true,toggle:true) == .open)
-    precondition(nextAction(muted:true,owned:false,toggle:true) == .keepMuted)
-    precondition(nextAction(muted:true,owned:true,toggle:false) == .keepMuted)
+    precondition(swipeTarget(muted:true, toggle:true) == false)
+    precondition(swipeTarget(muted:false, toggle:true) == true)
+    precondition(swipeTarget(muted:true, toggle:false) == nil)
+    precondition(swipeTarget(muted:false, toggle:false) == true)
+    var session = MicSession()
+    precondition(!session.started(active:true,at:0))  // Helper restarted during a call.
+    precondition(!session.started(active:false,at:1))
+    precondition(!session.started(active:true,at:1.2)) // Brief route change.
+    precondition(!session.started(active:false,at:2))
+    precondition(session.started(active:true,at:4))
+    precondition(!session.started(active:true,at:8))  // A later manual mute survives.
+    precondition(!session.started(active:false,at:9))
+    precondition(session.started(active:true,at:11))
+    var newListener = MicSession()
+    precondition(!newListener.started(active:false,at:0))
+    precondition(newListener.started(active:true,at:0.4))
     var detector = VolumeDown()
     precondition(detector.sample(0.5,at:0) == nil)
     precondition(detector.sample(0.6,at:0.2) == nil)
@@ -103,7 +131,7 @@ if CommandLine.arguments.contains("--self-test") {
     precondition(detector.sample(0.6,at:1.1) == nil)
     precondition(detector.sample(0.5,at:1.2) == 0.6)
     precondition(detector.sample(0.2,at:4) == nil) // Gap establishes a new baseline.
-    print("Passed down-slide, restoration, duplicate, gap and mute-ownership checks.")
+    print("Passed down-slide, restoration, duplicate, gap and microphone-session entry checks.")
     exit(0)
 }
 let background = CommandLine.arguments.contains("--background") ||
@@ -123,7 +151,7 @@ let diagnostic = checkLink || CommandLine.arguments.contains("--probe")
 var detector = VolumeDown()
 var armed = !diagnostic && (background || CommandLine.arguments.contains("--arm"))
 var toggle = background || CommandLine.arguments.contains("--toggle")
-var ownsMute = false
+var micSession = MicSession()
 var lastSampleTime = 0.0
 var inputID: AudioObjectID?
 var outputID: AudioObjectID?
@@ -144,35 +172,36 @@ func poll() {
     let s = snapshot()
     let active = s?.capturing == true ? s : nil
     let now = ProcessInfo.processInfo.systemUptime
+    let starting = micSession.started(active:active != nil, at:now)
     if active?.input != inputID || active?.output != outputID || now - lastSampleTime > 1 {
-        detector = VolumeDown(); ownsMute = false
+        detector = VolumeDown()
         inputID = active?.input; outputID = active?.output; routeSince = now
     }
     lastSampleTime = now
     guard let current = active else { status("Waiting for an app to use the Liberty microphone."); return }
-    if !current.muted { ownsMute = false }
+    if starting && armed && toggle && current.muted,
+       let live = snapshot(), live.capturing, live.muted, live.input == current.input, live.output == current.output {
+        report(setMuted(false,on:live.input) ? "Session started: Mac microphone opened." : "Session started: Mac declined to open the microphone.")
+    }
     guard now - routeSince >= 0.75 else { return }
     guard let level = outputVolume(current.output), level.isFinite, (0...1).contains(level) else {
-        detector = VolumeDown(); ownsMute = false
+        detector = VolumeDown()
         status("Cannot read Liberty output volume."); return
     }
     if lastStatus.hasPrefix("Waiting") || lastStatus.hasPrefix("Cannot") { status("Ready for Slide Down.") }
     guard let previous = detector.sample(level,at:now) else { return }
     guard armed else { report("Observed Liberty volume decrease."); return }
     guard let verified = snapshot(), verified.capturing, verified.input == current.input,
-          verified.output == current.output else { detector = VolumeDown(); ownsMute = false; return }
+          verified.output == current.output else { detector = VolumeDown(); return }
     if outputVolume(current.output) == level && !restoreVolume(previous,on:current.output) {
         report("macOS declined to restore the listening volume.")
     }
-    switch nextAction(muted:verified.muted, owned:ownsMute, toggle:toggle) {
-    case .keepMuted: report("Mac microphone was already muted. It stays muted.")
-    case .mute:
-        ownsMute = setMuted(true,on:verified.input)
-        report(ownsMute ? "Slide down: Mac microphone muted." : "Mute failed. Check the call.")
-    case .open:
-        let opened = setMuted(false,on:verified.input)
-        ownsMute = false
-        report(opened ? "Slide down: Mac microphone open." : "Unmute unconfirmed. Check the call.")
+    if let target = swipeTarget(muted:verified.muted, toggle:toggle) {
+        let confirmed = setMuted(target,on:verified.input)
+        report(confirmed ? (target ? "Slide down: Mac microphone muted." : "Slide down: Mac microphone open.")
+                         : "Microphone change unconfirmed. Check the call.")
+    } else {
+        report("Mac microphone was already muted. It stays muted.")
     }
 }
 if CommandLine.arguments.contains("--status") {
@@ -199,7 +228,7 @@ if !diagnostic {
 }
 setbuf(stdout,nil)
 report(diagnostic ? "Reading earbud settings. Audio mute is disabled in this mode." : (armed ? "Armed. Slide down on either stem during a Liberty call." : "Observe mode. Use both Liberty 5 Pro input and output in macOS and your call app."))
-if toggle { report("Toggle enabled. A second volume decrease reopens a mic this helper muted in this session.") }
+if toggle { report("Toggle enabled. A new Liberty mic session starts open. Slide down to mute or unmute.") }
 if checkLink {
     DispatchQueue.main.asyncAfter(deadline:.now()+18) {
         print("No compatible firmware status reply.")
@@ -221,12 +250,10 @@ func readCommands() {
             case "arm","mute-only","toggle":
                 if !diagnostic {
                     detector = VolumeDown(); armed = true; toggle = line.lowercased() == "toggle"
-                    ownsMute = false
                     print(toggle ? "Slide down to mute and unmute." : "Slide down to mute.")
                 }
-            case "observe": detector = VolumeDown(); ownsMute = false; armed = false; print("Observing.")
+            case "observe": detector = VolumeDown(); armed = false; print("Observing.")
             case "unmute":
-                ownsMute = false
                 _ = explicitlyUnmute()
             case "quit": closeLink(); exit(0)
             default: print("Commands: toggle, mute-only, observe, unmute, quit.")

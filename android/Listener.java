@@ -24,6 +24,7 @@ public final class Listener extends Service {
     private String startSource = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final VolumeDown detector = new VolumeDown();
+    private final CallEntry entry = new CallEntry();
     private int routeID = -1;
     private String routeAddress = "";
     private long routeSince, lastTick;
@@ -55,7 +56,6 @@ public final class Listener extends Service {
         routeID = -1;
         routeAddress = "";
         detector.reset();
-        mic.ownsMute = false;
         MeetControls.reset();
         settings = "";
     }
@@ -75,7 +75,9 @@ public final class Listener extends Service {
         long now = SystemClock.elapsedRealtime();
         if (now - lastTick > 1000 && routeID >= 0) resetSession();
         lastTick = now;
-        AudioDeviceInfo route = callRoute();
+        boolean inCall = isCall(audio.getMode());
+        entry.observe(inCall, now);
+        AudioDeviceInfo route = inCall ? audio.getCommunicationDevice() : null;
         if (!isHeadset(route)) {
             if (routeID >= 0) resetSession();
             status(routeStatus(audio));
@@ -92,8 +94,16 @@ public final class Listener extends Service {
             routeSince = now;
             status("Connecting to Liberty call audio…");
         }
+        if (entry.takeForLiberty(now) && armed && toggle && audio.isMicrophoneMute()) {
+            AudioDeviceInfo current = callRoute();
+            if (current != null && current.getId() == routeID
+                    && java.util.Objects.equals(routeAddress, current.getAddress())) {
+                String result = "Call entry: " + mic.open(audio);
+                android.util.Log.i("EarbudMute", result);
+                status(result);
+            }
+        }
         if (now - routeSince < 750) return; // Ignore initial route-volume synchronization.
-        if (!audio.isMicrophoneMute()) mic.ownsMute = false;
         int volume = audio.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
         int restore = detector.sample(volume, now);
         settings = "Liberty call volume " + volume;
@@ -113,23 +123,32 @@ public final class Listener extends Service {
             if (audio.getStreamVolume(AudioManager.STREAM_VOICE_CALL) == volume)
                 audio.setStreamVolume(AudioManager.STREAM_VOICE_CALL, restore, 0);
         } catch (RuntimeException denied) { restored = false; }
-        String meeting = MeetControls.gesture(toggle);
-        String result = meeting != null ? meeting : mic.apply(audio,toggle);
+        // A Meet button can show open while a native mute still silences the call.
+        // One unmute gesture must open both layers without flipping an open button off.
+        boolean openNative = toggle && audio.isMicrophoneMute();
+        String nativeResult = openNative ? mic.open(audio) : null;
+        String meeting = MeetControls.gesture(toggle, openNative);
+        String result;
+        if (nativeResult != null) result = meeting == null ? nativeResult : nativeResult + " " + meeting;
+        else result = meeting != null ? meeting : mic.apply(audio,toggle);
         status(restored ? result : result + " Android declined to restore call volume.");
     }
     static final class MicControl {
-        boolean ownsMute;
+        String open(AudioManager audio) {
+            return set(audio, false);
+        }
         String apply(AudioManager audio, boolean toggle) {
+            boolean muted = audio.isMicrophoneMute();
+            if (muted && !toggle) return "Android microphone was already muted. It stays muted.";
+            return set(audio, !muted);
+        }
+        private String set(AudioManager audio, boolean target) {
             try {
-                boolean muted = audio.isMicrophoneMute();
-                if (muted && (!toggle || !ownsMute)) return "Android microphone was already muted. It stays muted.";
-                boolean target = !muted;
                 audio.setMicrophoneMute(target);
                 boolean confirmed = audio.isMicrophoneMute() == target;
-                ownsMute = confirmed && target;
                 if (!confirmed) return "Microphone change unconfirmed. Check the call.";
                 return target ? "Android reports microphone muted." : "Android reports microphone open.";
-            } catch (RuntimeException err) { ownsMute = false; return "Android declined the microphone change."; }
+            } catch (RuntimeException err) { return "Android declined the microphone change."; }
         }
     }
 

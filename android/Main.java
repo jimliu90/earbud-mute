@@ -43,7 +43,7 @@ public final class Main extends Activity {
         body.addView(status);
         observe = button(body,"Observe signals", () -> start(Listener.OBSERVE));
         toggle = button(body,"Enable mute and unmute", () ->
-            new AlertDialog.Builder(this).setMessage("During a call, any decrease in Liberty call volume, including the phone’s volume button, toggles the microphone. Earbud Mute restores the previous volume and only reopens a mic it muted during this connection.")
+            new AlertDialog.Builder(this).setMessage("Earbud Mute opens the Android microphone once when a new call starts on your Liberty earbuds. A decrease in call volume, including the phone’s volume button, toggles mute and restores listening volume. A down-slide can reopen an already muted mic. Meet’s own mute button changes only when you swipe or press it.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Enable",(d,w) -> start(Listener.TOGGLE)).show());
         unmute = button(body,"Unmute Android microphone", () ->
             new AlertDialog.Builder(this).setMessage("Open the Android microphone now? The call app may also have its own mute.")

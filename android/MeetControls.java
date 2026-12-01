@@ -10,7 +10,7 @@ public final class MeetControls extends AccessibilityService {
     private static final String MIC = MEET + ":id/majorca_audio_input";
     private static MeetControls service;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean ownsMute, seenMeeting, pending;
+    private boolean seenMeeting, pending;
     static String report = "";
 
     @Override protected void onServiceConnected() { service = this; }
@@ -21,13 +21,13 @@ public final class MeetControls extends AccessibilityService {
 
     // Only called for a Liberty call-volume decrease during a local Bluetooth call.
     // A null result routes the gesture to the ordinary host-microphone handler.
-    static String gesture(boolean toggle) {
-        return service == null ? null : service.press(toggle);
+    static String gesture(boolean toggle, boolean openingNativeMic) {
+        return service == null ? null : service.press(toggle, openingNativeMic);
     }
     static void reset() {
         if (service == null) return;
         service.handler.removeCallbacksAndMessages(null);
-        service.ownsMute = service.seenMeeting = service.pending = false;
+        service.seenMeeting = service.pending = false;
         report = "";
     }
     private AccessibilityNodeInfo meetRoot() {
@@ -50,7 +50,7 @@ public final class MeetControls extends AccessibilityService {
         if (label.equalsIgnoreCase("Turn microphone on")) return true;
         return null;
     }
-    private String press(boolean toggle) {
+    private String press(boolean toggle, boolean openingNativeMic) {
         AccessibilityNodeInfo root = meetRoot();
         if (root == null && !seenMeeting) return null;
         AccessibilityNodeInfo button = microphone(root);
@@ -60,9 +60,9 @@ public final class MeetControls extends AccessibilityService {
         }
         seenMeeting = true;
         if (pending) return report = "Waiting for the Meet button.";
-        if (muted && (!toggle || !ownsMute)) return report = "Meet was already muted. It stays muted.";
+        if (openingNativeMic && !muted) return report = "Meet’s microphone button is already open.";
+        if (muted && !toggle) return report = "Meet was already muted. It stays muted.";
         boolean target = !muted;
-        ownsMute = false;
         if (!button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return report = "Meet declined the button press.";
         pending = true;
         report = target ? "Pressed Meet’s mute button." : "Pressed Meet’s unmute button.";
@@ -73,13 +73,13 @@ public final class MeetControls extends AccessibilityService {
         if (!pending) return;
         Boolean actual = isMuted(microphone(meetRoot()));
         if (actual != null && actual == expected) {
-            pending = false; ownsMute = expected;
+            pending = false;
             report = expected ? "Meet’s own button confirms muted." : "Meet’s own button confirms unmuted.";
         } else if (attempts < 6) {
             handler.postDelayed(() -> verify(expected,attempts+1),180);
             return;
         } else {
-            pending=false; ownsMute=false; report="Could not confirm Meet’s microphone state. Check the Meet button.";
+            pending=false; report="Could not confirm Meet’s microphone state. Check the Meet button.";
         }
         Listener.last=report;
     }

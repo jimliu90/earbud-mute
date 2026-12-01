@@ -17,8 +17,11 @@ public final class Instrument extends Instrumentation {
             verify(mic.apply(audio,true).contains("reports microphone muted")&&audio.isMicrophoneMute(),"first down-slide mutes");
             verify(mic.apply(audio,true).contains("reports microphone open")&&!audio.isMicrophoneMute(),"second down-slide opens owned mute");
             mic.apply(audio,false); mic.apply(audio,false); verify(audio.isMicrophoneMute(),"mute-only repeat");
-            mic = new Listener.MicControl(); mic.apply(audio,true); verify(audio.isMicrophoneMute(),"pre-existing mute protected");
-            result.putString("checks","PASS: volume decreases, restoration, duplicates, route transitions and Android microphone mute/unmute/readback and protection of pre-existing mute");
+            mic = new Listener.MicControl();
+            mic.open(audio); verify(!audio.isMicrophoneMute(),"open inherited mute at new call entry");
+            audio.setMicrophoneMute(true);
+            mic.apply(audio,true); verify(!audio.isMicrophoneMute(),"swipe reopens a pre-existing mute");
+            result.putString("checks","PASS: volume, call entry, duplicates, route transitions, inherited mute, toggle and mute-only mode");
             finish(-1,result);
         } catch(Throwable e){result.putString("failure",e.toString());finish(0,result);}
         finally {audio.setMicrophoneMute(original);}

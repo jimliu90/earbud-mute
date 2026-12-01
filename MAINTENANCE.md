@@ -2,7 +2,7 @@
 
 ## Release baseline
 
-Version 2.5.0 contains the signed Pixel APK (Android versionName 2.5, versionCode 7) and the arm64 Mac helper (bundle version 2.5, build 7). The downloadable ZIP preserves executable permissions. A clone of the tag also includes the compiled files. The README records call results separately for each host.
+Version 2.6.0 contains the signed Pixel APK (Android versionName 2.6, versionCode 8) and the arm64 Mac helper (bundle version 2.6, build 8). The downloadable ZIP preserves executable permissions. A clone of the tag also includes the compiled files. The README records call results separately for each host.
 
 The Android application ID is `local.jim.earbudmute`. The SHA-256 fingerprint of its signing certificate is `f37889c12e0453a3a1b9990af5db46db3cbb9d0f4fb6980ddcec3d7832cabdd6`. The certificate fingerprint identifies the signer across APK versions. The file hashes in `SHA256SUMS` identify one build. macOS uses a local ad-hoc signature and a per-user LaunchAgent named `local.jim.earbudmute.mac`.
 
@@ -53,7 +53,7 @@ shasum -a 256 -c SHA256SUMS
 
 Compare the signer fingerprint with the baseline above before deploying. A rebuild can produce different file hashes. The tag retains the original installable files.
 
-For Android instrumentation, start a disposable Android 17 emulator, get its serial from `adb devices`, and run `./tests/android/run.sh emulator-5554` with that serial and the same environment variables. This exercises volume-down detection and microphone mute ownership on the emulator. Use `--build-only` to compile and sign the test APK without running a device. To check automatic startup, enable mute and unmute on the emulator, reboot it, unlock it, and inspect the listener.
+For Android instrumentation, start a disposable Android 17 emulator, get its serial from `adb devices`, and run `./tests/android/run.sh emulator-5554` with that serial and the same environment variables. This exercises volume-down detection, one-time call entry and reopening an inherited mute on the emulator. Use `--build-only` to compile and sign the test APK without running a device. To check automatic startup, enable mute and unmute on the emulator, reboot it, unlock it, and inspect the listener.
 
 ```bash
 adb -s emulator-5554 shell dumpsys activity service local.jim.earbudmute/.Listener
@@ -63,7 +63,7 @@ Expect `running=true toggle=true` and `startSource=android.intent.action.BOOT_CO
 
 ## Adapting to OS, app or firmware updates
 
-Use both earbuds on each host at a volume above minimum. Verify two down-slides mute then unmute the remote audio and restore the prior listening level. Up-slides, ANC changes and entering or leaving calls must not toggle the mic. Repeat while music is playing outside a call. Lowering volume using the host controls during a call can also trigger the feature.
+Use both earbuds on each host at a volume above minimum. Verify two down-slides mute then unmute the remote audio and restore the prior listening level. End the first call with the native mic muted. Join a second call and verify that the native mic starts open. Mute during the second call and check it stays muted. Test up-slides, ANC changes, and leaving the call for unintended mic changes. Repeat while music is playing outside a call. Lowering volume using the host controls during a call can also trigger the feature.
 
 | Layer | Where to check |
 |---|---|
@@ -71,16 +71,16 @@ Use both earbuds on each host at a volume above minimum. Verify two down-slides 
 | Pixel | `android/Listener.java` checks the Liberty communication route and reads and restores voice-call volume. `android/VolumeDown.java` handles edges and duplicate suppression. Test native Phone and the VoIP apps you use. |
 | Pixel Google Meet | `android/MeetControls.java` matches the standalone Meet app’s visible microphone button by resource ID and English accessibility label. Verify the icon and remote audio. |
 | Mac | `mac/EarbudMute.swift` watches Core Audio virtual main output volume while the Liberty input is in use. Recheck readable/writable volume, host mute and remote audio after a macOS update. |
-| Automatic startup | Boot and unlock the Pixel, then check the service. Log in on the Mac and check the LaunchAgent. Verify reconnecting cannot reopen a manually muted mic. |
+| Automatic startup | Boot and unlock the Pixel, then check the service. Log in on the Mac and check the LaunchAgent. Verify a restart during an active call leaves the mic alone until a down-slide. |
 
 ## Publish a new recovery release
 
 1. For an Android app change, increment `android:versionCode` and `android:versionName` in `android/AndroidManifest.xml`. Update the Mac bundle version in `mac/Info.plist` for a Mac release. Record the changes and tested combinations.
 2. Build and verify both files, review the diff and commit the source, installers, compiled files and `SHA256SUMS` together. Keep credentials in 1Password.
-3. Tag that commit. Generate the ZIP from the tag, using the release number in the filename and folder. The example below uses release 2.5.0. Supply the prepared release notes when publishing.
+3. Tag that commit. Generate the ZIP from the tag, using the release number in the filename and folder. The example below uses release 2.6.0. Supply the prepared release notes when publishing.
 
 ```bash
-version=2.5.0
+version=2.6.0
 tag="v$version"
 git tag -a "$tag" -m "Earbud Mute $version"
 git push origin main "$tag"

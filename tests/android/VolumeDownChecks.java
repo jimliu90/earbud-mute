@@ -17,5 +17,28 @@ public final class VolumeDownChecks {
         d.reset();
         check(d.sample(2, 3450) == -1); // New route.
         check(d.sample(2, 3570) == -1); // ANC changes leave volume constant.
+
+        CallEntry entry = new CallEntry();
+        entry.observe(true, 0);  // Restart in an existing call.
+        check(!entry.takeForLiberty(10));
+        entry.observe(false, 100);
+        entry.observe(true, 240); // Brief audio mode dropout.
+        check(!entry.takeForLiberty(500));
+        entry.observe(false, 1000);
+        entry.observe(true, 2500);
+        entry.observe(true, 3200);
+        check(entry.takeForLiberty(3400)); // Route ready after call started.
+        entry.observe(true, 6000);
+        check(!entry.takeForLiberty(6000)); // Route reconnect, polling gap or later mute.
+        entry.observe(false, 7000);
+        entry.observe(true, 9000);
+        check(!entry.takeForLiberty(15000)); // Headset selected late in an existing call.
+        entry.observe(false, 16000);
+        entry.observe(true, 18500);
+        check(entry.takeForLiberty(18500)); // Next genuine call.
+        entry = new CallEntry();
+        entry.observe(false, 0);
+        entry.observe(true, 200);
+        check(entry.takeForLiberty(200));
     }
 }
