@@ -9,6 +9,8 @@ During a connected call, **slide down once on either stem to mute your microphon
 | Hold, triple press, or change ANC on the case | Soundcore handles listening mode. The helper ignores ANC. |
 | Double press | Soundcore’s native call handling. |
 
+**Mac Slack workaround.** If it takes two down-slides to toggle the mic, slide **up once** and resume using single down-slides. In the tested Slack call, raising the listening volume from step 8 to 9 of 15 restored one-slide behavior.
+
 Outside calls, the Pixel keeps its normal volume controls. The Mac activates whenever an app uses the default Liberty microphone with the Liberty output selected, including a microphone preview. Both helpers detect a decrease in **host volume**. Lowering volume with the host’s own buttons or slider can therefore toggle mute too. At minimum volume a down-slide may produce no change. Slide up one step first. To lower listening volume during a call, pause the helper first.
 
 ## Recover or install
@@ -27,6 +29,8 @@ Outside calls, the Pixel keeps its normal volume controls. The Mac activates whe
 Target setup: Soundcore Liberty 5 Pro D1203, earbuds **05.54**, case **01.54**, Pixel 11 running Android 17 build **CD1A.261005.003**, and an Apple silicon Mac. Version 2.5 uses Android call volume and Core Audio output volume. It opens no Soundcore control connection during normal operation, so the helper can coexist with the Soundcore app. The optional Mac command `./mac/earbud-mute-mac --check-link` reads firmware directly and may need Soundcore closed for the duration of the check.
 
 Both stems previously produced a one-step decrease in a physical Pixel call. The Android and Mac detector tests cover a down-slide, an up-slide, volume restoration, repeated samples and a new baseline after a monitoring gap. The Mac self-test and the Android instrumentation also cover a mic already muted by someone else.
+
+Jim confirmed slide-down mute and unmute on both the Pixel and Mac with v2.5.0. In a Mac Slack call at step 8, the helper restored 8 after each drop to 7. The next headset report repeated 8, so the helper saw a decrease only on the following slide. At step 9, four consecutive down-slides each dropped to 8, toggled the mic and restored 9. The Mac also logged six consecutive toggles at step 10.
 
 The original shared TapMute 1.7 APK used Volume Down for Phone, Slack, Teams, Meet and Zoom by default. It tried to restore the previous volume, then toggled the Android microphone. Discord defaulted to media-playback or track changes. This project uses its own code and signing key. It does not request notification-reading, internet or microphone-recording permission.
 
