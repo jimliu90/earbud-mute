@@ -8,6 +8,8 @@ On the Pixel 11 with Earbud Mute stopped, Jim compared a left single squeeze map
 
 In a second Pixel call, a temporary read-only diagnostic also monitored Soundcore’s own Bluetooth messages. The earbuds reported both single-press slots set to None. A two-second hold produced a listening-mode notification and a corresponding status change. Single squeezes on the left and right, followed by spaced left squeezes, produced no repeatable button event across the three monitored paths. A separate message seen once near call setup did not recur with the repeated squeezes. The diagnostic was removed after the test. This result is specific to the tested Pixel setup.
 
+In a follow-up Pixel call, Jim performed single tap, triple tap, slide up and slide down on the left earbud, then repeated the sequence on the right. Both times the Bluetooth call volume went from 8 to 9 and back to 8. Neither tap gesture produced a distinct input or media-button event, a repeatable Soundcore notification, or a reported listening-mode change. The same previously unexplained Bluetooth message appeared once shortly after the call connected and did not repeat for the second sequence. The test could observe host-visible effects, not individual finger contacts.
+
 ## How v2.4.0 works
 
 During a **connected call**, squeeze and hold the control area on **either earbud stem for about two seconds**, then release. The earbud changes its listening mode. The helper on the device using the Liberty microphone detects that change and toggles its microphone.
